@@ -1,0 +1,333 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UP TRADING LEAGUE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050505;color:white;font-family:Arial,sans-serif}
+header{padding:20px 15px;text-align:center;border-bottom:1px solid #252525}
+h1{font-size:23px;letter-spacing:2px;margin:0;color:#fff}
+.sub{color:#999;font-size:11px;margin-top:7px}
+main{max-width:850px;margin:auto;padding:15px}
+.panel{background:#101010;border:1px solid #242424;border-radius:15px;padding:15px;margin:13px 0}
+h2{font-size:15px;margin:0 0 14px}
+.balances{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.balance{padding:15px;border-radius:13px;background:linear-gradient(135deg,#102b48,#30270d);border:1px solid #b99a48}
+.balance small{color:#d9c47f}
+.amount{font-size:20px;font-weight:bold;margin-top:9px}
+.muted{color:#999;font-size:12px}
+input,select{width:100%;padding:13px;margin:6px 0;background:#191919;color:white;border:1px solid #333;border-radius:9px}
+button{padding:13px;border:0;border-radius:9px;font-weight:bold;cursor:pointer}
+.primary{background:linear-gradient(90deg,#1768a5,#b38a32);color:white;width:100%}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.buy{background:#16834b;color:white}
+.sell{background:#b83232;color:white}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:11px 5px;border-bottom:1px solid #292929;text-align:left}
+.green{color:#28cf7a}.red{color:#ff6262}
+#chart{width:100%;height:170px;display:block;background:#090909;border-radius:8px}
+#app{display:none}
+#status{font-size:12px;color:#aaa;margin-top:10px}
+footer{text-align:center;color:#777;font-size:11px;padding:25px}
+</style>
+</head>
+<body>
+<header>
+<h1>UP TRADING LEAGUE</h1>
+<div class="sub">7 DAYS • PAPER TRADING • UMAM VS PRASHANT</div>
+</header>
+
+<main>
+<section id="login" class="panel">
+<h2>PLAYER LOGIN</h2>
+<p class="muted">Use your Firebase account to enter the league.</p>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<button class="primary" id="loginBtn">LOGIN TO LEAGUE</button>
+<div id="status">Sign in with your existing account.</div>
+</section>
+
+<section id="app">
+<div class="panel">
+<h2>PLAYER BALANCES</h2>
+<div class="balances">
+<div class="balance">
+<small>UMAM</small>
+<div class="amount" id="umamBalance">₹10,00,000</div>
+</div>
+<div class="balance">
+<small>PRASHANT</small>
+<div class="amount" id="prashantBalance">₹10,00,000</div>
+</div>
+</div>
+<p class="muted">Starting virtual balance: ₹10,00,000 each</p>
+</div>
+
+<div class="panel">
+<h2>MARKET CHART — DEMO DATA</h2>
+<select id="stock">
+<option value="DEMO">DEMO STOCK</option>
+<option value="ALPHA">ALPHA STOCK</option>
+<option value="BETA">BETA STOCK</option>
+</select>
+<div class="amount" id="price">₹100.00</div>
+<div class="muted">Illustrative prices, not live market prices</div>
+<svg id="chart" viewBox="0 0 320 170" preserveAspectRatio="none"></svg>
+</div>
+
+<div class="panel">
+<h2>PLACE PAPER TRADE</h2>
+<label class="muted">Quantity</label>
+<input id="quantity" type="number" min="1" value="1">
+<div class="actions">
+<button class="buy" id="buyBtn">BUY</button>
+<button class="sell" id="sellBtn">SELL</button>
+</div>
+<p class="muted" id="tradeStatus">Choose a stock and quantity.</p>
+</div>
+
+<div class="panel">
+<h2>MY PORTFOLIO</h2>
+<div class="muted">Available Balance</div>
+<div class="amount" id="myBalance">₹10,00,000</div>
+<div class="muted" style="margin-top:12px">Holdings</div>
+<div id="holdings" class="muted">No holdings yet.</div>
+</div>
+
+<div class="panel">
+<h2>LEADERBOARD</h2>
+<table>
+<thead><tr><th>PLAYER</th><th>BALANCE</th><th>RANK</th></tr></thead>
+<tbody id="leaderboard">
+<tr><td>Umam</td><td>—</td><td>—</td></tr>
+<tr><td>Prashant</td><td>—</td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="panel">
+<h2>MY RECENT TRADE</h2>
+<div id="history" class="muted">No trades yet.</div>
+</div>
+<button class="primary" id="logoutBtn">LOG OUT</button>
+</section>
+</main>
+<footer>UP TRADING LEAGUE • VIRTUAL MONEY ONLY</footer>
+
+<script type="module">
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {getFirestore,doc,getDoc,setDoc,onSnapshot,runTransaction,collection}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* PASTE YOUR FIREBASE CONFIG BELOW */
+const firebaseConfig = {
+  apiKey: "AIzaSyCHj2Lsp59he2TB0xOmbFFUie8rwDn-5mg",
+  authDomain: "up-trading-league-68d7a.firebaseapp.com",
+  projectId: "up-trading-league-68d7a",
+  storageBucket: "up-trading-league-68d7a.firebasestorage.app",
+  messagingSenderId: "650230356914",
+  appId: "1:650230356914:web:a37e287449e35574a8a2ab"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const allowedUIDs = [
+ "31CLyDv0z1Xq18k57fEcBD7W0le2",
+ "aRHgTcQuAucuJm41eAyGCH05T613"
+];
+
+const names = {
+ "31CLyDv0z1Xq18k57fEcBD7W0le2":"Umam",
+ "aRHgTcQuAucuJm41eAyGCH05T613":"Prashant"
+};
+
+const prices = {DEMO:100,ALPHA:150,BETA:80};
+let currentUser=null;
+let myData=null;
+let unsubscribeUsers=null;
+let unsubscribeMe=null;
+
+const $ = id => document.getElementById(id);
+const money = n => "₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+
+$("loginBtn").onclick=async()=>{
+ try{
+  $("status").textContent="Logging in...";
+  await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);
+ }catch(e){
+  $("status").textContent="Login error: "+e.message;
+ }
+};
+
+onAuthStateChanged(auth,async user=>{
+ if(unsubscribeUsers)unsubscribeUsers();
+ if(unsubscribeMe)unsubscribeMe();
+
+ if(!user){
+  currentUser=null;
+  $("login").style.display="block";
+  $("app").style.display="none";
+  return;
+ }
+
+ if(!allowedUIDs.includes(user.uid)){
+  $("status").textContent="This account is not part of this league.";
+  await signOut(auth);
+  return;
+ }
+
+ currentUser=user;
+ $("login").style.display="none";
+ $("app").style.display="block";
+
+ const ref=doc(db,"users",user.uid);
+ const snap=await getDoc(ref);
+
+ if(!snap.exists()){
+  await setDoc(ref,{
+   displayName:names[user.uid],
+   balance:1000000,
+   holdings:{},
+   lastTrade:"No trades yet"
+  });
+ }else{
+  const old=snap.data();
+  await setDoc(ref,{
+   displayName:names[user.uid],
+   balance:old.balance??1000000,
+   holdings:old.holdings??{},
+   lastTrade:old.lastTrade??"No trades yet"
+  },{merge:true});
+ }
+
+ unsubscribeMe=onSnapshot(ref,s=>{
+  if(s.exists()){
+   myData=s.data();
+   renderMine();
+  }
+ });
+
+ unsubscribeUsers=onSnapshot(collection(db,"users"),s=>{
+  const players=[];
+  s.forEach(d=>{
+   if(allowedUIDs.includes(d.id)){
+    const p=d.data();
+    players.push({
+     name:names[d.id],
+     balance:Number(p.balance??1000000)
+    });
+   }
+  });
+  players.sort((a,b)=>b.balance-a.balance);
+  $("leaderboard").innerHTML=players.map((p,i)=>`
+   <tr><td>${p.name}</td><td>${money(p.balance)}</td><td>#${i+1}</td></tr>
+  `).join("");
+ });
+});
+
+function renderMine(){
+ if(!myData)return;
+ $("myBalance").textContent=money(myData.balance);
+ const h=myData.holdings||{};
+ const entries=Object.entries(h).filter(([k,v])=>v.qty>0);
+ $("holdings").innerHTML=entries.length?
+ entries.map(([k,v])=>`${k}: ${v.qty} shares • Average ₹${Number(v.avg).toFixed(2)}`).join("<br>"):
+ "No holdings yet.";
+ $("history").textContent=myData.lastTrade||"No trades yet";
+}
+
+$("stock").onchange=()=>{
+ const p=prices[$("stock").value];
+ $("price").textContent=money(p);
+ drawChart(p);
+};
+
+function drawChart(base){
+ const svg=$("chart");
+ let html="";
+ let y=85;
+ for(let i=0;i<22;i++){
+  const change=(Math.random()-.48)*24;
+  const open=y;
+  const close=Math.max(15,Math.min(150,y+change));
+  const high=Math.min(open,close)-Math.random()*12;
+  const low=Math.max(open,close)+Math.random()*12;
+  const color=close<open?"#22c879":"#ef5555";
+  const x=8+i*14;
+  html+=`<line x1="${x+4}" y1="${high}" x2="${x+4}" y2="${low}" stroke="${color}" stroke-width="1.5"/>`;
+  html+=`<rect x="${x}" y="${Math.min(open,close)}" width="8" height="${Math.max(3,Math.abs(close-open))}" fill="${color}"/>`;
+  y=close;
+ }
+ svg.innerHTML=html;
+}
+drawChart(100);
+
+async function trade(type){
+ if(!currentUser)return;
+ const symbol=$("stock").value;
+ const qty=Number($("quantity").value);
+ const price=prices[symbol];
+
+ if(!Number.isInteger(qty)||qty<1||qty>10000){
+  $("tradeStatus").textContent="Enter a valid quantity.";
+  return;
+ }
+
+ const ref=doc(db,"users",currentUser.uid);
+ try{
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);
+   if(!snap.exists())throw new Error("Player account not found.");
+
+   const data=snap.data();
+   const balance=Number(data.balance??1000000);
+   const holdings={...(data.holdings||{})};
+   const old={...(holdings[symbol]||{qty:0,avg:0})};
+   const total=price*qty;
+
+   if(type==="BUY"){
+    if(balance<total)throw new Error("Not enough virtual balance.");
+    const newQty=old.qty+qty;
+    old.avg=((old.qty*old.avg)+total)/newQty;
+    old.qty=newQty;
+    holdings[symbol]=old;
+    tx.update(ref,{
+     balance:balance-total,
+     holdings,
+     lastTrade:`Bought ${qty} ${symbol} at ${money(price)}`
+    });
+   }else{
+    if(old.qty<qty)throw new Error("You do not own enough shares.");
+    old.qty-=qty;
+    if(old.qty===0)delete holdings[symbol];
+    else holdings[symbol]=old;
+    tx.update(ref,{
+     balance:balance+total,
+     holdings,
+     lastTrade:`Sold ${qty} ${symbol} at ${money(price)}`
+    });
+   }
+  });
+  $("tradeStatus").textContent=type+" order completed with virtual money.";
+ }catch(e){
+  $("tradeStatus").textContent=e.message;
+ }
+}
+
+$("buyBtn").onclick=()=>trade("BUY");
+$("sellBtn").onclick=()=>trade("SELL");
+$("logoutBtn").onclick=()=>signOut(auth);
+</script>
+</body>
+  </html>
+  
